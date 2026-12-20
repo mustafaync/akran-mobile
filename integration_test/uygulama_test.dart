@@ -16,12 +16,13 @@ Future<void> bekle(WidgetTester t, Finder f, {int saniye = 40}) async {
     await t.pump(const Duration(milliseconds: 250));
     if (f.evaluate().isNotEmpty) return;
   }
-  throw TestFailure('Ekranda bulunamadı: $f');
+  final metinler = find.byType(Text).evaluate().map((e) => (e.widget as Text).data).whereType<String>().join(' | ');
+  throw TestFailure('Ekranda bulunamadı: $f. Ekrandaki yazılar: $metinler');
 }
 
 Future<void> dokun(WidgetTester t, Finder f) async {
   await t.ensureVisible(f);
-  await t.pump(const Duration(milliseconds: 300));
+  await t.pump(const Duration(seconds: 1));
   await t.tap(f);
   await t.pump(const Duration(milliseconds: 300));
 }
