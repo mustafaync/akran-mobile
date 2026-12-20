@@ -1,0 +1,91 @@
+name: Derleme
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paket dosyasını aç (varsa)
+        run: |
+          for f in bundle*.b64; do
+            [ -e "$f" ] || continue
+            base64 -d "$f" | tar xz
+            git rm -q "$f"
+          done
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android ve iOS klasörlerini oluştur (yoksa)
+        run: |
+          if [ ! -d android ]; then
+            mkdir /tmp/yedek
+            mv lib test pubspec.yaml analysis_options.yaml /tmp/yedek/
+            flutter create --platforms=android,ios --org com.akran --project-name akran .
+            rm -rf lib test pubspec.yaml analysis_options.yaml
+            mv /tmp/yedek/* .
+            sed -i 's/android:label="[^"]*"/android:label="AKRAN"/' android/app/src/main/AndroidManifest.xml
+            sed -i '/<key>CFBundleDisplayName<\/key>/{n;s|<string>.*</string>|<string>AKRAN</string>|}' ios/Runner/Info.plist
+            sed -i '/<key>CFBundleName<\/key>/{n;s|<string>.*</string>|<string>AKRAN</string>|}' ios/Runner/Info.plist
+          fi
+
+      - run: flutter pub get
+
+      - name: Uygulama simgesi
+        run: dart run flutter_launcher_icons
+
+      - name: Analiz
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        run: flutter test
+
+      - name: APK derle
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk AKRAN.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AKRAN-apk
+          path: AKRAN.apk
+
+      - name: Değişiklikleri depoya yaz
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A -- . ':!AKRAN.apk' ':!build'
+          git diff --cached --quiet || (git commit -m "Flutter proje dosyaları ve simgeler oluşturuldu" && git push)
+
+      - name: GitHub Releases'e APK ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "AKRAN 1.0.0" --notes "Android APK"
+          gh release upload v1.0.0 AKRAN.apk --clobber
+
+  ios:
+    needs: android
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: iOS derleme denemesi (imzasız)
+        run: flutter build ios --release --no-codesign
