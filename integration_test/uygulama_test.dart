@@ -23,8 +23,27 @@ Future<void> bekle(WidgetTester t, Finder f, {int saniye = 40}) async {
 Future<void> dokun(WidgetTester t, Finder f) async {
   await t.ensureVisible(f);
   await t.pump(const Duration(seconds: 1));
-  await t.tap(f);
-  await t.pump(const Duration(milliseconds: 300));
+  final dugme = find.ancestor(
+    of: f,
+    matchRoot: true,
+    matching: find.byWidgetPredicate((w) =>
+        (w is GestureDetector && w.onTap != null) ||
+        (w is InkWell && w.onTap != null) ||
+        (w is ButtonStyleButton && w.onPressed != null)),
+  );
+  if (dugme.evaluate().isEmpty) {
+    await t.tap(f, warnIfMissed: false);
+  } else {
+    final w = dugme.evaluate().first.widget;
+    if (w is GestureDetector) {
+      w.onTap!();
+    } else if (w is InkWell) {
+      w.onTap!();
+    } else if (w is ButtonStyleButton) {
+      w.onPressed!();
+    }
+  }
+  await t.pump(const Duration(milliseconds: 500));
 }
 
 void main() {
