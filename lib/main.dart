@@ -7,7 +7,7 @@ import 'veri.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ilkAcilisHazirla();
+  await veritabaniniBaslat();
   await oturumuYukle();
   runApp(const AkranUygulamasi());
 }

@@ -1,287 +1,171 @@
-// Veri katmanı: örnek veriler, telefonda saklama ve randevu/giriş işlemleri.
-// Şu an sunucu olmadığı için veriler telefonun hafızasında (SharedPreferences) tutulur.
+// Veri katmanı: giriş/kayıt, işletmeler, hizmetler ve randevular.
+// Veriler ortak Supabase veritabanındadır; web sitesi de aynı veritabanını kullanır.
 
-import 'dart:convert';
-import 'dart:math';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'yardimci.dart';
 
-const _isletmelerKey = 'akran-businesses';
-const _hizmetlerKey = 'akran-services';
-const _randevularKey = 'akran-appointments';
-const _kullanicilarKey = 'akran-users';
-const _aktifKullaniciKey = 'akran-current-user';
-const _hazirKey = 'akran-initialized';
+// Bu adres ve "publishable" anahtar herkese açık olacak şekilde tasarlanmıştır.
+// Verilerin güvenliği veritabanındaki RLS kurallarıyla sağlanır. Gizli anahtar kullanılmaz.
+const supabaseAdresi = 'https://ansygndkzjrvrjuxiloc.supabase.co';
+const supabaseAnahtari = 'sb_publishable_oUES1vA9K5M4JUUWjkuqKA_D_m4hpx-';
+
+final db = Supabase.instance.client;
 
 // Giriş yapan kullanıcı. null ise giriş ekranı gösterilir.
 final ValueNotifier<Map<String, dynamic>?> oturum = ValueNotifier(null);
 
-const _haftaIci = [1, 2, 3, 4, 5, 6];
-
-final List<Map<String, dynamic>> ornekIsletmeler = [
-  {
-    'id': 'b1', 'name': 'Makas Berber', 'category': 'Berber',
-    'address': 'Bağdat Cad. No: 112, Kadıköy / İstanbul', 'phone': '0216 555 10 20',
-    'description': 'Klasik ve modern erkek saç kesimi, sakal tıraşı ve bakım hizmetleri.',
-    'rating': 4.8,
-    'workingHours': {'start': '09:00', 'end': '20:00', 'days': _haftaIci},
-    'employees': [
-      {'id': 'e1', 'name': 'Ahmet Usta'},
-      {'id': 'e2', 'name': 'Emre Kaya'},
-    ],
-  },
-  {
-    'id': 'b2', 'name': 'Saç Tasarım Kuaför', 'category': 'Kuaför',
-    'address': 'Atatürk Bulvarı No: 45, Beylikdüzü / İstanbul', 'phone': '0212 555 30 40',
-    'description': 'Kesim, fön, boya ve saç bakımı için uzman kadromuzla hizmetinizdeyiz.',
-    'rating': 4.6,
-    'workingHours': {'start': '10:00', 'end': '19:00', 'days': _haftaIci},
-    'employees': [
-      {'id': 'e3', 'name': 'Selin Aydın'},
-      {'id': 'e4', 'name': 'Zeynep Arslan'},
-    ],
-  },
-  {
-    'id': 'b3', 'name': 'Işıltı Güzellik Salonu', 'category': 'Güzellik Salonu',
-    'address': 'Cumhuriyet Mah. Gül Sok. No: 8, Esenyurt / İstanbul', 'phone': '0212 555 50 60',
-    'description': 'Cilt bakımı, kaş tasarımı, manikür ve pedikür hizmetleri.',
-    'rating': 4.7,
-    'workingHours': {'start': '10:00', 'end': '18:00', 'days': [2, 3, 4, 5, 6]},
-    'employees': [
-      {'id': 'e5', 'name': 'Elif Demir'},
-    ],
-  },
-  {
-    'id': 'b4', 'name': 'Usta Berber Salonu', 'category': 'Berber',
-    'address': 'İstiklal Cad. No: 210, Beyoğlu / İstanbul', 'phone': '0212 555 70 80',
-    'description': 'Çocuk tıraşı, damat tıraşı ve klasik ustura tıraşı.',
-    'rating': 4.5,
-    'workingHours': {'start': '08:30', 'end': '19:30', 'days': _haftaIci},
-    'employees': [
-      {'id': 'e6', 'name': 'Hasan Yıldız'},
-    ],
-  },
-];
-
-final List<Map<String, dynamic>> ornekHizmetler = [
-  {'id': 's1', 'businessId': 'b1', 'name': 'Saç Kesimi', 'duration': 30, 'price': 300},
-  {'id': 's2', 'businessId': 'b1', 'name': 'Sakal Tıraşı', 'duration': 30, 'price': 150},
-  {'id': 's3', 'businessId': 'b1', 'name': 'Saç + Sakal', 'duration': 60, 'price': 400},
-  {'id': 's4', 'businessId': 'b2', 'name': 'Kadın Saç Kesimi', 'duration': 60, 'price': 600},
-  {'id': 's5', 'businessId': 'b2', 'name': 'Fön', 'duration': 30, 'price': 250},
-  {'id': 's6', 'businessId': 'b2', 'name': 'Saç Boyama', 'duration': 120, 'price': 1500},
-  {'id': 's7', 'businessId': 'b3', 'name': 'Cilt Bakımı', 'duration': 60, 'price': 900},
-  {'id': 's8', 'businessId': 'b3', 'name': 'Manikür', 'duration': 30, 'price': 350},
-  {'id': 's9', 'businessId': 'b3', 'name': 'Kaş Tasarımı', 'duration': 30, 'price': 250},
-  {'id': 's10', 'businessId': 'b4', 'name': 'Saç Kesimi', 'duration': 30, 'price': 250},
-  {'id': 's11', 'businessId': 'b4', 'name': 'Çocuk Tıraşı', 'duration': 30, 'price': 200},
-];
-
-// Demo hesapların şifresi 123456'dır. Kaydedilmeden önce özetlenir.
-final List<Map<String, dynamic>> ornekKullanicilar = [
-  {'id': 'u1', 'name': 'Ali Yılmaz', 'email': 'musteri@akran.com', 'phone': '0532 111 22 33', 'password': '123456', 'role': 'customer'},
-  {'id': 'u2', 'name': 'Ahmet Usta', 'email': 'isletme@akran.com', 'phone': '0216 555 10 20', 'password': '123456', 'role': 'business', 'businessId': 'b1'},
-];
-
-List<Map<String, dynamic>> ornekRandevular() {
-  final bugun = bugunAnahtari();
-  final yarin = gunEkle(bugun, 1);
-  Map<String, dynamic> r(String id, String musteriId, String musteri, String hizmetId, String hizmet, int fiyat,
-      String calisanId, String calisan, String tarih, String bas, String bit, String durum) {
-    return {
-      'id': id, 'businessId': 'b1', 'businessName': 'Makas Berber', 'customerId': musteriId, 'customerName': musteri,
-      'serviceId': hizmetId, 'serviceName': hizmet, 'price': fiyat, 'employeeId': calisanId, 'employeeName': calisan,
-      'date': tarih, 'startTime': bas, 'endTime': bit, 'status': durum,
-    };
-  }
-  return [
-    r('a1', 'u1', 'Ali Yılmaz', 's1', 'Saç Kesimi', 300, 'e1', 'Ahmet Usta', yarin, '14:00', '14:30', 'approved'),
-    r('a2', 'u3', 'Mehmet Demir', 's3', 'Saç + Sakal', 400, 'e1', 'Ahmet Usta', yarin, '15:00', '16:00', 'pending'),
-    r('a3', 'u4', 'Can Öztürk', 's2', 'Sakal Tıraşı', 150, 'e2', 'Emre Kaya', yarin, '11:00', '11:30', 'pending'),
-    r('a4', 'u5', 'Burak Şahin', 's1', 'Saç Kesimi', 300, 'e1', 'Ahmet Usta', gunEkle(bugun, 2), '10:00', '10:30', 'approved'),
-  ];
+Future<void> veritabaniniBaslat() async {
+  await Supabase.initialize(url: supabaseAdresi, anonKey: supabaseAnahtari);
 }
 
-// ---------- Saklama ----------
-
-Future<dynamic> veriOku(String anahtar) async {
-  final prefs = await SharedPreferences.getInstance();
-  final metin = prefs.getString(anahtar);
-  if (metin == null) return null;
-  return jsonDecode(metin);
-}
-
-Future<void> veriKaydet(String anahtar, dynamic deger) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(anahtar, jsonEncode(deger));
-}
-
-Future<List<Map<String, dynamic>>> listeOku(String anahtar) async {
-  final veri = await veriOku(anahtar);
-  if (veri == null) return [];
-  return (veri as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-}
-
-String yeniId(String onEk) => '${onEk}_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(1000)}';
-
-// ---------- Şifre ----------
-
-String tuzUret() {
-  final rastgele = Random.secure();
-  return List.generate(16, (i) => rastgele.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-}
-
-String sifreOzeti(String sifre, String tuz) => sha256.convert(utf8.encode(tuz + sifre)).toString();
-
-Map<String, dynamic> guvenliKullanici(Map<String, dynamic> kullanici) {
-  final yeni = Map<String, dynamic>.from(kullanici);
-  final sifre = yeni.remove('password');
-  if (sifre == null) return yeni;
-  final tuz = tuzUret();
-  yeni['salt'] = tuz;
-  yeni['passwordHash'] = sifreOzeti(sifre as String, tuz);
-  return yeni;
-}
-
-Map<String, dynamic> sifresiz(Map<String, dynamic> kullanici) {
-  final yeni = Map<String, dynamic>.from(kullanici);
-  yeni.remove('salt');
-  yeni.remove('passwordHash');
-  yeni.remove('password');
-  return yeni;
-}
-
-// İlk açılışta örnek verileri yazar
-Future<void> ilkAcilisHazirla() async {
-  final hazir = await veriOku(_hazirKey);
-  if (hazir == true) return;
-  await veriKaydet(_isletmelerKey, ornekIsletmeler);
-  await veriKaydet(_hizmetlerKey, ornekHizmetler);
-  await veriKaydet(_randevularKey, ornekRandevular());
-  await veriKaydet(_kullanicilarKey, ornekKullanicilar.map(guvenliKullanici).toList());
-  await veriKaydet(_hazirKey, true);
-}
-
-Future<void> demoVerileriniSifirla() async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.clear();
-  await ilkAcilisHazirla();
-}
+String saatMetni(dynamic saat) => (saat as String).substring(0, 5);
 
 // ---------- Giriş / kayıt ----------
 
-Future<Map<String, dynamic>> girisYap(String eposta, String sifre) async {
-  final kullanicilar = await listeOku(_kullanicilarKey);
-  final aranan = eposta.trim().toLowerCase();
-  Map<String, dynamic>? bulunan;
-  for (final k in kullanicilar) {
-    if ((k['email'] as String).toLowerCase() == aranan) bulunan = k;
-  }
-  // Hangisinin yanlış olduğu söylenmez
-  if (bulunan == null || sifreOzeti(sifre, bulunan['salt'] as String) != bulunan['passwordHash']) {
-    throw Exception('E-posta veya şifre hatalı.');
-  }
-  await veriKaydet(_aktifKullaniciKey, bulunan['id']);
-  final temiz = sifresiz(bulunan);
-  oturum.value = temiz;
-  return temiz;
+Map<String, dynamic> profilHaritasi(Map<String, dynamic> p) {
+  return {
+    'id': p['id'],
+    'name': p['name'],
+    'email': p['email'],
+    'phone': p['phone'] ?? '',
+    'role': p['role'],
+    'businessId': p['business_id'],
+    'active': p['active'],
+  };
 }
 
-Future<Map<String, dynamic>> kayitOl(String ad, String eposta, String telefon, String sifre) async {
-  final kullanicilar = await listeOku(_kullanicilarKey);
-  final kayitliMi = kullanicilar.any((k) => (k['email'] as String).toLowerCase() == eposta.trim().toLowerCase());
-  if (kayitliMi) {
+Future<Map<String, dynamic>?> profilYukle() async {
+  final kullanici = db.auth.currentUser;
+  if (kullanici == null) return null;
+  final p = await db.from('profiles').select().eq('id', kullanici.id).maybeSingle();
+  if (p == null) return null;
+  return profilHaritasi(p);
+}
+
+Future<Map<String, dynamic>> girisYap(String eposta, String sifre) async {
+  try {
+    await db.auth.signInWithPassword(email: eposta.trim().toLowerCase(), password: sifre);
+  } on AuthException {
+    // Hangisinin yanlış olduğu söylenmez
+    throw Exception('E-posta veya şifre hatalı.');
+  }
+  final profil = await profilYukle();
+  if (profil == null) throw Exception('E-posta veya şifre hatalı.');
+  if (profil['active'] == false) {
+    await db.auth.signOut();
+    throw Exception('Bu hesap pasif durumda. Lütfen yöneticiyle iletişime geçin.');
+  }
+  oturum.value = profil;
+  return profil;
+}
+
+// Oturum açıldıysa true döner. E-posta doğrulaması gerekiyorsa false döner.
+Future<bool> kayitOl(String ad, String eposta, String telefon, String sifre) async {
+  final AuthResponse yanit;
+  try {
+    yanit = await db.auth.signUp(
+      email: eposta.trim().toLowerCase(),
+      password: sifre,
+      data: {'name': ad.trim(), 'phone': telefon.trim()},
+    );
+  } on AuthException catch (e) {
+    if (e.message.toLowerCase().contains('already')) {
+      throw Exception('Bu e-posta adresiyle kayıtlı bir hesap zaten var.');
+    }
+    throw Exception('Kayıt yapılamadı. Lütfen bilgileri kontrol edin.');
+  }
+  // Bu e-posta zaten kayıtlıysa Supabase boş "identities" listesi döndürür
+  final kimlikler = yanit.user?.identities;
+  if (kimlikler != null && kimlikler.isEmpty) {
     throw Exception('Bu e-posta adresiyle kayıtlı bir hesap zaten var.');
   }
-  final tuz = tuzUret();
-  final yeni = {
-    'id': yeniId('u'),
-    'name': ad.trim(),
-    'email': eposta.trim().toLowerCase(),
-    'phone': telefon.trim(),
-    'role': 'customer', // uygulamadan kayıt olan herkes müşteridir
-    'salt': tuz,
-    'passwordHash': sifreOzeti(sifre, tuz),
-  };
-  await veriKaydet(_kullanicilarKey, [...kullanicilar, yeni]);
-  await veriKaydet(_aktifKullaniciKey, yeni['id']);
-  final temiz = sifresiz(yeni);
-  oturum.value = temiz;
-  return temiz;
+  if (yanit.session == null) return false;
+  oturum.value = await profilYukle();
+  return true;
 }
 
 // Uygulama açılınca daha önce giriş yapmış kullanıcıyı yükler
 Future<void> oturumuYukle() async {
-  final id = await veriOku(_aktifKullaniciKey);
-  if (id == null) return;
-  final kullanicilar = await listeOku(_kullanicilarKey);
-  for (final k in kullanicilar) {
-    if (k['id'] == id) oturum.value = sifresiz(k);
-  }
+  final profil = await profilYukle();
+  if (profil != null && profil['active'] != false) oturum.value = profil;
 }
 
 Future<void> cikisYap() async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.remove(_aktifKullaniciKey);
+  await db.auth.signOut();
   oturum.value = null;
 }
 
 Future<void> profilGuncelle(String ad, String telefon) async {
   final aktif = oturum.value!;
-  final kullanicilar = await listeOku(_kullanicilarKey);
-  for (final k in kullanicilar) {
-    if (k['id'] == aktif['id']) {
-      k['name'] = ad.trim();
-      k['phone'] = telefon.trim();
-    }
-  }
-  await veriKaydet(_kullanicilarKey, kullanicilar);
+  await db.from('profiles').update({'name': ad.trim(), 'phone': telefon.trim()}).eq('id', aktif['id']);
   oturum.value = {...aktif, 'name': ad.trim(), 'phone': telefon.trim()};
 }
 
 // ---------- İşletme ve hizmetler ----------
 
-Future<List<Map<String, dynamic>>> isletmeleriGetir() => listeOku(_isletmelerKey);
+Map<String, dynamic> isletmeHaritasi(Map<String, dynamic> i, List calisanlar) {
+  return {
+    'id': i['id'],
+    'name': i['name'],
+    'category': i['category'],
+    'address': i['address'],
+    'phone': i['phone'],
+    'description': i['description'],
+    'rating': i['rating'],
+    'workingHours': {'start': i['work_start'], 'end': i['work_end'], 'days': List<int>.from(i['work_days'] as List)},
+    'employees': calisanlar
+        .where((c) => c['business_id'] == i['id'])
+        .map((c) => {'id': c['id'], 'name': c['name']})
+        .toList(),
+  };
+}
+
+// Müşteri ekranında yalnızca aktif işletmeler listelenir
+Future<List<Map<String, dynamic>>> isletmeleriGetir() async {
+  final isletmeler = await db.from('businesses').select().eq('active', true).order('id');
+  final calisanlar = await db.from('employees').select().order('id');
+  return isletmeler.map((i) => isletmeHaritasi(i, calisanlar)).toList();
+}
 
 Future<Map<String, dynamic>?> isletmeGetir(String id) async {
-  final liste = await isletmeleriGetir();
-  for (final i in liste) {
-    if (i['id'] == id) return i;
-  }
-  return null;
+  final i = await db.from('businesses').select().eq('id', id).maybeSingle();
+  if (i == null) return null;
+  final calisanlar = await db.from('employees').select().eq('business_id', id);
+  return isletmeHaritasi(i, calisanlar);
 }
 
 Future<List<Map<String, dynamic>>> hizmetleriGetir(String isletmeId) async {
-  final liste = await listeOku(_hizmetlerKey);
-  return liste.where((h) => h['businessId'] == isletmeId).toList();
+  final liste = await db.from('services').select().eq('business_id', isletmeId).order('id');
+  return liste
+      .map((h) => {'id': h['id'], 'businessId': h['business_id'], 'name': h['name'], 'duration': h['duration'], 'price': h['price']})
+      .toList();
 }
 
 // id varsa günceller, yoksa yeni hizmet ekler
 Future<void> hizmetKaydet(Map<String, dynamic> hizmet) async {
-  final liste = await listeOku(_hizmetlerKey);
+  final satir = {
+    'business_id': hizmet['businessId'],
+    'name': hizmet['name'],
+    'duration': hizmet['duration'],
+    'price': hizmet['price'],
+  };
   if (hizmet['id'] != null) {
-    for (int i = 0; i < liste.length; i++) {
-      if (liste[i]['id'] == hizmet['id']) liste[i] = {...liste[i], ...hizmet};
-    }
+    await db.from('services').update(satir).eq('id', hizmet['id']);
   } else {
-    liste.add({...hizmet, 'id': yeniId('s')});
+    await db.from('services').insert(satir);
   }
-  await veriKaydet(_hizmetlerKey, liste);
 }
 
 Future<void> hizmetSil(String id) async {
-  final liste = await listeOku(_hizmetlerKey);
-  await veriKaydet(_hizmetlerKey, liste.where((h) => h['id'] != id).toList());
+  await db.from('services').delete().eq('id', id);
 }
 
 Future<void> calismaSaatleriniGuncelle(String isletmeId, Map<String, dynamic> saatler) async {
-  final liste = await isletmeleriGetir();
-  for (final i in liste) {
-    if (i['id'] == isletmeId) i['workingHours'] = saatler;
-  }
-  await veriKaydet(_isletmelerKey, liste);
+  await db
+      .from('businesses')
+      .update({'work_start': saatler['start'], 'work_end': saatler['end'], 'work_days': saatler['days']})
+      .eq('id', isletmeId);
 }
 
 // ---------- Randevular ----------
@@ -290,18 +174,52 @@ const durumYazilari = {
   'pending': 'Onay bekliyor',
   'approved': 'Onaylandı',
   'cancelled': 'İptal edildi',
+  'completed': 'Tamamlandı',
+  'noshow': 'Gelmedi',
 };
 
-Future<List<Map<String, dynamic>>> tumRandevular() => listeOku(_randevularKey);
+Map<String, dynamic> randevuHaritasi(Map<String, dynamic> r) {
+  return {
+    'id': r['id'],
+    'businessId': r['business_id'],
+    'businessName': r['business_name'] ?? '',
+    'customerId': r['customer_id'] ?? '',
+    'customerName': r['customer_name'] ?? '',
+    'serviceId': r['service_id'] ?? '',
+    'serviceName': r['service_name'] ?? '',
+    'price': r['price'] ?? 0,
+    'employeeId': r['employee_id'],
+    'employeeName': r['employee_name'] ?? '',
+    'date': r['date'],
+    'startTime': saatMetni(r['start_time']),
+    'endTime': saatMetni(r['end_time']),
+    'status': r['status'],
+  };
+}
+
+// Kullanıcının görebildiği randevular + başkalarının dolu saatleri (kişisel bilgi olmadan)
+Future<List<Map<String, dynamic>>> tumRandevular() async {
+  final kendi = await db.from('appointments').select();
+  final liste = kendi.map(randevuHaritasi).toList();
+  final idler = liste.map((r) => r['id']).toSet();
+  final isletmeler = await db.from('businesses').select('id');
+  for (final i in isletmeler) {
+    final dolu = await db.rpc('dolu_saatler', params: {'p_business': i['id']});
+    for (final r in dolu as List) {
+      if (!idler.contains(r['id'])) liste.add(randevuHaritasi(r));
+    }
+  }
+  return liste;
+}
 
 Future<List<Map<String, dynamic>>> musteriRandevulari(String musteriId) async {
-  final liste = await tumRandevular();
-  return liste.where((r) => r['customerId'] == musteriId).toList();
+  final liste = await db.from('appointments').select().eq('customer_id', musteriId);
+  return liste.map(randevuHaritasi).toList();
 }
 
 Future<List<Map<String, dynamic>>> isletmeRandevulari(String isletmeId) async {
-  final liste = await tumRandevular();
-  return liste.where((r) => r['businessId'] == isletmeId).toList();
+  final liste = await db.from('appointments').select().eq('business_id', isletmeId);
+  return liste.map(randevuHaritasi).toList();
 }
 
 // Randevuları tarih ve saate göre sıralar
@@ -314,7 +232,7 @@ List<Map<String, dynamic>> randevulariSirala(List<Map<String, dynamic>> liste) {
   return yeni;
 }
 
-// Kaydetmeden hemen önce kurallar tekrar kontrol edilir
+// Çakışma kontrolü veritabanında da yapılır; aynı anda iki kişi aynı saati alamaz
 Future<void> randevuOlustur({
   required Map<String, dynamic> musteri,
   required Map<String, dynamic> isletme,
@@ -323,40 +241,34 @@ Future<void> randevuOlustur({
   required String tarih,
   required String baslangic,
 }) async {
-  final randevular = await tumRandevular();
-  final yeni = <String, dynamic>{
-    'id': yeniId('a'),
-    'businessId': isletme['id'],
-    'businessName': isletme['name'],
-    'customerId': musteri['id'],
-    'customerName': musteri['name'],
-    'serviceId': hizmet['id'],
-    'serviceName': hizmet['name'],
-    'price': hizmet['price'],
-    'employeeId': calisan['id'],
-    'employeeName': calisan['name'],
-    'date': tarih,
-    'startTime': baslangic,
-    'endTime': bitisSaati(baslangic, hizmet['duration'] as int),
-    'status': 'pending',
-  };
-
   if (!isletmeAcikMi(isletme['workingHours'] as Map<String, dynamic>, tarih)) {
     throw Exception('İşletme seçilen gün kapalıdır.');
   }
   if (tarih.compareTo(bugunAnahtari()) < 0 || (tarih == bugunAnahtari() && saatiDakikaya(baslangic) <= suAnkiDakika())) {
     throw Exception('Geçmiş bir saate randevu alınamaz.');
   }
-  if (carpismaVarMi(yeni, randevular)) {
+  try {
+    await db.from('appointments').insert({
+      'business_id': isletme['id'],
+      'business_name': isletme['name'],
+      'customer_id': musteri['id'],
+      'customer_name': musteri['name'],
+      'service_id': hizmet['id'],
+      'service_name': hizmet['name'],
+      'price': hizmet['price'],
+      'employee_id': calisan['id'],
+      'employee_name': calisan['name'],
+      'date': tarih,
+      'start_time': baslangic,
+      'end_time': bitisSaati(baslangic, hizmet['duration'] as int),
+    });
+  } on PostgrestException catch (e) {
+    if (e.message.contains('isletme_kapali')) throw Exception('İşletme seçilen gün kapalıdır.');
+    if (e.message.contains('gecmis_tarih')) throw Exception('Geçmiş bir saate randevu alınamaz.');
     throw Exception('Bu saat az önce doldu. Lütfen başka bir saat seçin.');
   }
-  await veriKaydet(_randevularKey, [...randevular, yeni]);
 }
 
 Future<void> randevuDurumuDegistir(String id, String durum) async {
-  final liste = await tumRandevular();
-  for (final r in liste) {
-    if (r['id'] == id) r['status'] = durum;
-  }
-  await veriKaydet(_randevularKey, liste);
+  await db.from('appointments').update({'status': durum}).eq('id', id);
 }

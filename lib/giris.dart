@@ -162,8 +162,15 @@ class _KayitEkraniState extends State<KayitEkrani> {
       yukleniyor = true;
     });
     try {
-      await kayitOl(ad.text, eposta.text, telefon.text, sifre.text);
-      if (mounted) Navigator.popUntil(context, (r) => r.isFirst);
+      final acildi = await kayitOl(ad.text, eposta.text, telefon.text, sifre.text);
+      if (!mounted) return;
+      if (acildi) {
+        Navigator.popUntil(context, (r) => r.isFirst);
+      } else {
+        await mesajGoster(context, 'E-postanızı doğrulayın',
+            'Doğrulama bağlantısı e-posta adresinize gönderildi. Bağlantıya tıkladıktan sonra giriş yapabilirsiniz.');
+        if (mounted) Navigator.popUntil(context, (r) => r.isFirst);
+      }
     } catch (e) {
       setState(() {
         hataMesaji = e.toString().replaceFirst('Exception: ', '');
@@ -296,23 +303,9 @@ class _ProfilEkraniState extends State<ProfilEkrani> {
             tur: 'cizgi',
             onPressed: () => onayIste(context, 'Çıkış yap', 'Hesabınızdan çıkmak istiyor musunuz?', cikisYap),
           ),
-          const SizedBox(height: 12),
-          AkranButon(
-            baslik: 'Demo verilerini sıfırla',
-            tur: 'tehlike',
-            onPressed: () => onayIste(
-              context,
-              'Demo verilerini sıfırla',
-              'Tüm randevular ve değişiklikler silinip örnek veriler yeniden yüklenecek.',
-              () async {
-                await demoVerileriniSifirla();
-                await cikisYap();
-              },
-            ),
-          ),
           const SizedBox(height: 20),
           const Text(
-            'Bu sürümde veriler test amaçlı olarak telefonun hafızasında saklanmaktadır.',
+            'Verileriniz ortak veritabanında saklanır; web sitesindekiyle aynıdır.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: Renk.textMuted),
           ),

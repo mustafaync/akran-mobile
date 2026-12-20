@@ -529,6 +529,7 @@ class _RandevuAlEkraniState extends State<RandevuAlEkrani> {
     final secili = tarih == seciliTarih;
     final yaziRengi = secili ? Renk.white : Renk.text;
     return GestureDetector(
+      key: ValueKey('tarih-$tarih'),
       onTap: () => tarihSec(tarih),
       child: Container(
         width: 72,
@@ -554,6 +555,7 @@ class _RandevuAlEkraniState extends State<RandevuAlEkrani> {
     final uygun = saat['available'] == true;
     final secili = saat['time'] == seciliSaat;
     return GestureDetector(
+      key: ValueKey('saat-${saat['time']}'),
       onTap: saat['reason'] == 'past' ? null : () => saatDokunuldu(saat, bos),
       child: Container(
         width: 72,
