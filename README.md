@@ -1,27 +1,25 @@
 # AKRAN – Mobil Uygulama (Flutter)
 
-## Proje amacı
-Berber, kuaför ve güzellik salonu gibi randevuyla çalışan işletmelerden kolayca randevu alınmasını ve işletmelerin randevularını yönetmesini sağlayan Android ve iOS uygulamasıdır.
+Berber, kuaför ve güzellik salonu gibi işletmelerden randevu alınmasını ve işletmelerin randevularını yönetmesini sağlayan Android ve iOS uygulamasıdır.
 
 ## Kullanılan teknolojiler
 - Flutter ve Dart
-- shared_preferences (verilerin telefonda saklanması)
-- crypto (şifrelerin SHA-256 ile özetlenmesi)
+- Supabase (PostgreSQL, Auth, RLS): web sitesiyle ortak veritabanı
 
-## Temel özellikler
-- Giriş yapma ve kayıt olma
-- İşletmeleri arama, kategoriye göre filtreleme, işletme detayı
-- Çalışan, tarih ve saat seçerek randevu alma (dolu saatler seçilemez, en yakın boş saatler önerilir)
-- Randevularım listesi ve randevu iptali
-- İşletme sahibi: gelen randevuları onaylama/iptal, günlük takvim, hizmet ekleme/düzenleme/silme, çalışma saatleri
-
-Not: Şu an ortak bir sunucu bulunmadığı için veriler test amaçlı örnek verilerle telefonda saklanır; web sitesiyle veri paylaşımı yoktur.
+## Özellikler
+- Kayıt olma ve giriş yapma (e-posta doğrulaması gerekir)
+- İşletmeleri listeleme, çalışan/tarih/saat seçerek randevu alma ve iptal etme
+- İşletme sahibi: randevuları onaylama/iptal, hizmet ve çalışma saatleri
+- Web sitesinde alınan randevu burada, buradan alınan randevu web sitesinde görünür
+- Aynı çalışan için çakışan randevu veritabanı tarafından engellenir
 
 Demo hesaplar (şifre: 123456): `musteri@akran.com`, `isletme@akran.com`
 
-## Çalıştırma adımları
+## Çalıştırma
 ```bash
 flutter pub get
 flutter run
 ```
-APK için: `flutter build apk --release` (iOS derlemesi macOS ve Xcode gerektirir).
+
+## İmzalı APK
+GitHub Actions'ta `ANAHTAR_BASE64` ve `ANAHTAR_SIFRESI` secret değerleri tanımlıysa APK release anahtarıyla imzalanır. Anahtar dosyası depoda tutulmaz.
