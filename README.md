@@ -1,4 +1,4 @@
-# AKRAN – Mobil Uygulama (Flutter)
+# AKRAN – Mobil Uygulama
 
 Berber, kuaför ve güzellik salonu gibi işletmelerden randevu alınmasını ve işletmelerin randevularını yönetmesini sağlayan Android ve iOS uygulamasıdır.
 
