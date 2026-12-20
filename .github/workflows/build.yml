@@ -43,7 +43,7 @@ jobs:
             echo "ANAHTAR_DOSYASI=$RUNNER_TEMP/akran.jks" >> "$GITHUB_ENV"
             echo "IMZALI=evet" >> "$GITHUB_ENV"
           else
-            echo "::warning::ANAHTAR_BASE64 secret tanımlı değil; APK release anahtarıyla imzalanmayacak ve yayınlanmayacak."
+            echo "::warning::ANAHTAR_BASE64 secret tanımlı değil; APK debug anahtarıyla imzalanacak."
           fi
 
       - name: APK derle
@@ -75,7 +75,6 @@ jobs:
           git diff --cached --quiet || (git commit -m "Flutter proje dosyaları güncellendi" && git push)
 
       - name: GitHub Releases'e APK ekle
-        if: env.IMZALI == 'evet'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
