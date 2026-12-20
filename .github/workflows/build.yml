@@ -65,7 +65,8 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add -A -- . ':!AKRAN.apk' ':!build'
+          git add -A
+          git reset -q AKRAN.apk || true
           git diff --cached --quiet || (git commit -m "Flutter proje dosyaları ve simgeler oluşturuldu" && git push)
 
       - name: GitHub Releases'e APK ekle
