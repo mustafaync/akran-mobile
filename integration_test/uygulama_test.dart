@@ -34,7 +34,20 @@ Future<void> dokun(WidgetTester t, Finder f) async {
   if (dugme.evaluate().isEmpty) {
     await t.tap(f, warnIfMissed: false);
   } else {
-    final w = dugme.evaluate().first.widget;
+    var secilen = dugme.evaluate().first;
+    var enDerin = -1;
+    for (final e in dugme.evaluate()) {
+      var derinlik = 0;
+      e.visitAncestorElements((_) {
+        derinlik++;
+        return true;
+      });
+      if (derinlik > enDerin) {
+        enDerin = derinlik;
+        secilen = e;
+      }
+    }
+    final w = secilen.widget;
     if (w is GestureDetector) {
       w.onTap!();
     } else if (w is InkWell) {
@@ -95,7 +108,8 @@ void main() {
 
     // Yeni randevu al
     await dokun(t, find.text('İşletmeler'));
-    await bekle(t, find.text('Makas Berber'));
+    await bekle(t, find.text('Usta Berber Salonu'));
+    await t.scrollUntilVisible(find.text('Makas Berber'), 300);
     await dokun(t, find.text('Makas Berber'));
     await bekle(t, find.text('Randevu Al'));
     await dokun(t, find.text('Randevu Al').first);
