@@ -29,11 +29,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // Release imza anahtarı GitHub Actions'ta gizli değişkenlerden gelir; kaynak koda yazılmaz.
+    val anahtarDosyasi = System.getenv("ANAHTAR_DOSYASI")
+
+    signingConfigs {
+        if (anahtarDosyasi != null) {
+            create("release") {
+                storeFile = file(anahtarDosyasi)
+                storePassword = System.getenv("ANAHTAR_SIFRESI")
+                keyAlias = "akran"
+                keyPassword = System.getenv("ANAHTAR_SIFRESI")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (anahtarDosyasi != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 }
