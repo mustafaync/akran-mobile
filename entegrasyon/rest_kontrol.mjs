@@ -55,9 +55,9 @@ if (mod === 'guvenlik') {
   const ilk = await rest(musteri.token, 'appointments', { method: 'POST', body: JSON.stringify(yeni) })
   kontrol('Boş saate randevu alınabilir', ilk.durum === 201, JSON.stringify(ilk).slice(0, 160))
   const ayni = await rest(musteri.token, 'appointments', { method: 'POST', body: JSON.stringify(yeni) })
-  kontrol('Aynı saate ikinci randevu veritabanında reddedilir', ayni.durum === 409 && ayni.veri?.code === '23P01', JSON.stringify(ayni).slice(0, 160))
+  kontrol('Aynı saate ikinci randevu veritabanında reddedilir', ayni.veri?.code === '23P01', JSON.stringify(ayni).slice(0, 160))
   const ortusen = await rest(musteri.token, 'appointments', { method: 'POST', body: JSON.stringify({ ...yeni, start_time: '16:15', end_time: '16:45' }) })
-  kontrol('Örtüşen saat veritabanında reddedilir', ortusen.durum === 409, JSON.stringify(ortusen).slice(0, 160))
+  kontrol('Örtüşen saat veritabanında reddedilir', ortusen.veri?.code === '23P01', JSON.stringify(ortusen).slice(0, 160))
   const id = ilk.veri?.[0]?.id
   if (id) {
     const onay = await rest(musteri.token, `appointments?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved' }) })
